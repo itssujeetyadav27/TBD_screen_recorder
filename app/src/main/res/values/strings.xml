@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">TBD Screen Recorder</string>
+    <string name="nav_video">Video</string>
+    <string name="nav_photo">Photo</string>
+    <string name="nav_edit">Edit</string>
+    <string name="nav_settings">Settings</string>
+</resources>
