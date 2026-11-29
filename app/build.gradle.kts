@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.tbd.screenrecorder"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.tbd.screenrecorder"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 

@@ -20,13 +20,12 @@ A modern, open-source Android screen recording and video utility application ins
 
 ## 🛠️ Android Version Compatibility & Support
 
-- **Minimum Android Version (`minSdk`):** **Android 8.0 (API 26 - Oreo)**
-- **Target Android Version (`targetSdk`):** **Android 14 (API 34)**
+- **Minimum Android Version (`minSdk`):** **Android 8.0 (API 26 - Oreo)** — Supports ~90%+ of active Android devices.
+- **Target & Compile SDK (`targetSdk` / `compileSdk`):** **Android 15 / 16 / 17 Ready (API 35+)** — Fully up-to-date with Google Play target API requirements, edge-to-edge UI enforcement, predictive back gestures, and modern security models.
 
-### Why API 26 (Android 8.0)?
-- **Maximum Device Reach:** Supports ~90%+ of active Android devices worldwide.
-- **Required System APIs:** Android 8.0 introduced **Notification Channels** and mandatory **Foreground Services**, which are core architectural requirements for stable background screen recording.
-- **Modern Compatibility:** Fully compatible with modern Android security models, permission handling, and scoped storage guidelines up to Android 14 and 15 without hitting breaking API deprecations.
+### Why this version span?
+- **Backward Compatibility (`minSdk` 26):** Android 8.0 introduced essential core system APIs (Notification Channels and mandatory Foreground Services) needed for reliable background screen recording. Going lower would introduce instability with foreground service requirements without significant device reach gain.
+- **Forward Compatibility (`targetSdk` 35+):** Targeting the latest Android releases ensures full compliance with modern platform restrictions (such as exact alarms, photo picker APIs, restricted background services, and strict edge-to-edge display layout enforcement) while remaining fully prepared for Android 16 and 17.
 
 ---
 
@@ -49,7 +48,7 @@ TBD_screen_recorder/
 │   │   │   ├── menu/           # Bottom navigation menus
 │   │   │   └── values/         # Colors, themes, strings
 │   │   └── AndroidManifest.xml # Permissions & component registrations
-│   ├── build.gradle.kts        # App-level build configuration (minSdk 26, targetSdk 34)
+│   ├── build.gradle.kts        # App-level build configuration (minSdk 26, targetSdk 35)
 │   └── build.gradle.kts
 └── settings.gradle.kts
 ```
