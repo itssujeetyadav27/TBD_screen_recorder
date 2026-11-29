@@ -25,11 +25,9 @@ jobs:
       with:
         packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
 
-    - name: Grant execute permission for gradlew
+    - name: Generate Gradle Wrapper (Gradle 8.5)
       run: |
-        if [ ! -f gradlew ]; then
-          gradle wrapper
-        fi
+        gradle wrapper --gradle-version 8.5
         chmod +x gradlew
 
     - name: Build Debug APK
