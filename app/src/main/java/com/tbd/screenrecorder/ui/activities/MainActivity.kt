@@ -5,7 +5,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -31,6 +35,9 @@ class MainActivity : AppCompatActivity() {
 
         setupBottomNav()
         setupListeners()
+
+        // Load default tab (Video)
+        loadVideoTab()
     }
 
     private fun setupBottomNav() {
@@ -38,25 +45,53 @@ class MainActivity : AppCompatActivity() {
             override fun onNavigationItemSelected(item: MenuItem): Boolean {
                 when (item.itemId) {
                     R.id.nav_video -> {
-                        Toast.makeText(this@MainActivity, "Videos Tab", Toast.LENGTH_SHORT).show()
+                        loadVideoTab()
                         return true
                     }
                     R.id.nav_photo -> {
-                        Toast.makeText(this@MainActivity, "Photos Tab", Toast.LENGTH_SHORT).show()
+                        loadPhotoTab()
                         return true
                     }
                     R.id.nav_edit -> {
-                        Toast.makeText(this@MainActivity, "Edit Tools Tab (Trim, Merge, Compress)", Toast.LENGTH_LONG).show()
+                        loadEditTab()
                         return true
                     }
                     R.id.nav_settings -> {
-                        Toast.makeText(this@MainActivity, "Settings Tab", Toast.LENGTH_SHORT).show()
+                        loadSettingsTab()
                         return true
                     }
                 }
                 return false
             }
         })
+    }
+
+    private fun loadVideoTab() {
+        val view = layoutInflater.inflate(R.layout.fragment_media_list, binding.fragmentContainer, false)
+        val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
+        tvEmpty.text = "No videos recorded till now"
+        binding.fragmentContainer.removeAllViews()
+        binding.fragmentContainer.addView(view)
+    }
+
+    private fun loadPhotoTab() {
+        val view = layoutInflater.inflate(R.layout.fragment_media_list, binding.fragmentContainer, false)
+        val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
+        tvEmpty.text = "No photos captured till now"
+        binding.fragmentContainer.removeAllViews()
+        binding.fragmentContainer.addView(view)
+    }
+
+    private fun loadEditTab() {
+        val view = layoutInflater.inflate(R.layout.fragment_edit, binding.fragmentContainer, false)
+        binding.fragmentContainer.removeAllViews()
+        binding.fragmentContainer.addView(view)
+    }
+
+    private fun loadSettingsTab() {
+        val view = layoutInflater.inflate(R.layout.fragment_settings, binding.fragmentContainer, false)
+        binding.fragmentContainer.removeAllViews()
+        binding.fragmentContainer.addView(view)
     }
 
     private fun setupListeners() {
@@ -113,6 +148,6 @@ class MainActivity : AppCompatActivity() {
         startService(intent)
         isRecording = false
         binding.fabRecord.setImageResource(android.R.drawable.ic_media_play)
-        Toast.makeText(this, "Screen Recording Stopped", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Screen Recording Saved", Toast.LENGTH_SHORT).show()
     }
 }

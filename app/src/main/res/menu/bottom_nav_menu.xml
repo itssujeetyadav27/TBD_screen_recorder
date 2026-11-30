@@ -10,7 +10,7 @@
         android:title="Photo" />
     <item
         android:id="@+id/nav_edit"
-        android:icon="@android:drawable/ic_menu_manage"
+        android:icon="@android:drawable/ic_menu_edit"
         android:title="Edit" />
     <item
         android:id="@+id/nav_settings"
