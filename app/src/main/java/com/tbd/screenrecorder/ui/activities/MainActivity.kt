@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.Settings
 import android.view.MenuItem
 import android.widget.AdapterView
 import android.widget.Spinner
@@ -33,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PERMISSION_REQ_CODE = 1001
         private const val SCREEN_CAPTURE_REQ_CODE = 1002
+        private const val OVERLAY_REQ_CODE = 1003
         private const val PREFS_NAME = "TBDRecorderPrefs"
         const val PREF_RESOLUTION = "pref_resolution"
         const val PREF_AUDIO_SOURCE = "pref_audio_source"
@@ -173,6 +176,11 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (!checkOverlayPermission()) {
+                requestOverlayPermission()
+                return@setOnClickListener
+            }
+
             if (!isRecording) {
                 startScreenRecordingConsent()
             } else {
@@ -199,6 +207,25 @@ class MainActivity : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, permissions.toTypedArray(), PERMISSION_REQ_CODE)
     }
 
+    private fun checkOverlayPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Settings.canDrawOverlays(this)
+        } else {
+            true
+        }
+    }
+
+    private fun requestOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(intent, OVERLAY_REQ_CODE)
+            Toast.makeText(this, "Please enable 'Display over other apps' permission", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun startScreenRecordingConsent() {
         val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(projectionManager.createScreenCaptureIntent(), SCREEN_CAPTURE_REQ_CODE)
@@ -220,6 +247,12 @@ class MainActivity : AppCompatActivity() {
             isRecording = true
             binding.fabRecord.setImageResource(android.R.drawable.ic_media_pause)
             Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
+        } else if (requestCode == OVERLAY_REQ_CODE) {
+            if (checkOverlayPermission()) {
+                Toast.makeText(this, "Permission granted! Tap record again.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Display over other apps permission is required for floating controls.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
