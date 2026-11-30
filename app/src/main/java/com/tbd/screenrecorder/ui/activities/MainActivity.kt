@@ -83,7 +83,6 @@ class MainActivity : AppCompatActivity() {
             tvEmpty.visibility = TextView.GONE
             recyclerView.visibility = RecyclerView.VISIBLE
             recyclerView.layoutManager = LinearLayoutManager(this)
-            // Simple adapter or list info can be added here
         }
 
         binding.fragmentContainer.removeAllViews()
@@ -94,9 +93,20 @@ class MainActivity : AppCompatActivity() {
         val view = layoutInflater.inflate(R.layout.fragment_media_list, binding.fragmentContainer, false)
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
-        tvEmpty.visibility = TextView.VISIBLE
-        tvEmpty.text = "No photos captured till now"
-        recyclerView.visibility = RecyclerView.GONE
+
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
+        val photoFiles = if (dir.exists()) dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.toList() ?: emptyList()
+
+        if (photoFiles.isEmpty()) {
+            tvEmpty.visibility = TextView.VISIBLE
+            tvEmpty.text = "No photos captured till now"
+            recyclerView.visibility = RecyclerView.GONE
+        } else {
+            tvEmpty.visibility = TextView.GONE
+            recyclerView.visibility = RecyclerView.VISIBLE
+            recyclerView.layoutManager = LinearLayoutManager(this)
+        }
+
         binding.fragmentContainer.removeAllViews()
         binding.fragmentContainer.addView(view)
     }

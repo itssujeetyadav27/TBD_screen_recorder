@@ -5,9 +5,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -20,11 +22,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
-import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.tbd.screenrecorder.R
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -35,6 +37,7 @@ class ScreenRecorderService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_STOP = "ACTION_STOP"
         const val ACTION_PAUSE_RESUME = "ACTION_PAUSE_RESUME"
+        const val ACTION_SCREENSHOT = "ACTION_SCREENSHOT"
         const val EXTRA_RESULT_CODE = "EXTRA_RESULT_CODE"
         const val EXTRA_RESULT_DATA = "EXTRA_RESULT_DATA"
         private const val CHANNEL_ID = "ScreenRecorderChannel"
@@ -46,8 +49,13 @@ class ScreenRecorderService : Service() {
     private var mediaProjection: MediaProjection? = null
     private var mediaRecorder: MediaRecorder? = null
     private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+    private var virtualDisplayScreenshot: VirtualDisplay? = null
     private var isPaused = false
     private var videoFile: File? = null
+    private var screenWidth = 720
+    private var screenHeight = 1280
+    private var screenDensity = 160
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -62,6 +70,7 @@ class ScreenRecorderService : Service() {
             }
             ACTION_STOP -> stopRecordingService()
             ACTION_PAUSE_RESUME -> togglePauseResume()
+            ACTION_SCREENSHOT -> captureScreenshot()
         }
         return START_NOT_STICKY
     }
@@ -78,16 +87,16 @@ class ScreenRecorderService : Service() {
         startForeground(NOTIF_ID, notification)
 
         try {
-            setupMediaRecorder()
-            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
-
             val metrics = DisplayMetrics()
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
             wm.defaultDisplay.getMetrics(metrics)
-            val screenWidth = metrics.widthPixels
-            val screenHeight = metrics.heightPixels
-            val screenDensity = metrics.densityDpi
+            screenWidth = metrics.widthPixels
+            screenHeight = metrics.heightPixels
+            screenDensity = metrics.densityDpi
+
+            setupMediaRecorder()
+            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
 
             virtualDisplay = mediaProjection?.createVirtualDisplay(
                 "ScreenRecorder",
@@ -96,6 +105,19 @@ class ScreenRecorderService : Service() {
                 screenDensity,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 mediaRecorder?.surface,
+                null,
+                null
+            )
+
+            // Setup ImageReader for screenshots
+            imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+            virtualDisplayScreenshot = mediaProjection?.createVirtualDisplay(
+                "ScreenScreenshot",
+                screenWidth,
+                screenHeight,
+                screenDensity,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader?.surface,
                 null,
                 null
             )
@@ -131,9 +153,46 @@ class ScreenRecorderService : Service() {
             setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             setVideoEncodingBitRate(512 * 1000)
             setVideoFrameRate(30)
-            setVideoSize(720, 1280)
+            setVideoSize(screenWidth, screenHeight)
             setOutputFile(videoFile?.absolutePath)
             prepare()
+        }
+    }
+
+    private fun captureScreenshot() {
+        try {
+            val image = imageReader?.acquireLatestImage() ?: run {
+                Toast.makeText(this, "Screenshot capture failed", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val planes = image.planes
+            val buffer = planes[0].buffer
+            val pixelStride = planes[0].pixelStride
+            val rowStride = planes[0].rowStride
+            val rowPadding = rowStride - pixelStride * screenWidth
+
+            val bitmap = Bitmap.createBitmap(screenWidth + rowPadding / pixelStride, screenHeight, Bitmap.Config.ARGB_8888)
+            bitmap.copyPixelsFromBuffer(buffer)
+            image.close()
+
+            // Crop excess row padding if any
+            val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, screenWidth, screenHeight)
+
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+            val file = File(dir, "IMG_$timestamp.png")
+            val fos = FileOutputStream(file)
+            croppedBitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            fos.flush()
+            fos.close()
+
+            Toast.makeText(this, "Screenshot Saved to Pictures/TBD_Recorder", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(this, "Screenshot error: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -162,10 +221,15 @@ class ScreenRecorderService : Service() {
             }
 
             val btnPauseResume = floatingView?.findViewById<ImageButton>(R.id.btnPauseResume)
+            val btnScreenshot = floatingView?.findViewById<ImageButton>(R.id.btnScreenshot)
             val btnStop = floatingView?.findViewById<ImageButton>(R.id.btnStop)
 
             btnPauseResume?.setOnClickListener {
                 togglePauseResume(btnPauseResume)
+            }
+
+            btnScreenshot?.setOnClickListener {
+                captureScreenshot()
             }
 
             btnStop?.setOnClickListener {
@@ -198,7 +262,6 @@ class ScreenRecorderService : Service() {
     }
 
     private fun togglePauseResume() {
-        // Fallback for intent action
         val btn = floatingView?.findViewById<ImageButton>(R.id.btnPauseResume)
         if (btn != null) {
             togglePauseResume(btn)
@@ -217,6 +280,12 @@ class ScreenRecorderService : Service() {
 
         virtualDisplay?.release()
         virtualDisplay = null
+
+        virtualDisplayScreenshot?.release()
+        virtualDisplayScreenshot = null
+
+        imageReader?.close()
+        imageReader = null
 
         mediaProjection?.stop()
         mediaProjection = null
