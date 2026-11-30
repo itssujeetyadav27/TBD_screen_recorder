@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -45,7 +46,7 @@ jobs:
 
     - name: Determine Next Version
       id: get_version
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
       run: |
         git fetch --tags || true
         TAG_COUNT=$(git tag -l "v1.0.*" | wc -l)
@@ -58,18 +59,18 @@ jobs:
         echo "Next version: $VERSION"
 
     - name: Create Git Tag
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
       env:
         VERSION: ${{ steps.get_version.outputs.version }}
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
-        git tag $VERSION
-        git push origin $VERSION
+        git tag $VERSION || true
+        git push origin $VERSION || true
 
     - name: Release APK on Success
       uses: softprops/action-gh-release@v2
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
       with:
         files: app/build/outputs/apk/debug/app-debug.apk
         tag_name: ${{ steps.get_version.outputs.version }}
