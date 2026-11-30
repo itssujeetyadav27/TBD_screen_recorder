@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -90,8 +91,19 @@ class ScreenRecorderService : Service() {
             val metrics = DisplayMetrics()
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
             wm.defaultDisplay.getMetrics(metrics)
-            screenWidth = metrics.widthPixels
-            screenHeight = metrics.heightPixels
+
+            // Read preferences for resolution
+            val prefs = getSharedPreferences("TBDRecorderPrefs", Context.MODE_PRIVATE)
+            val resolutionIndex = prefs.getInt("pref_resolution", 0)
+            when (resolutionIndex) {
+                1 -> { screenWidth = 1080; screenHeight = 1920 } // 1080p
+                2 -> { screenWidth = 720; screenHeight = 1280 }   // 720p
+                3 -> { screenWidth = 480; screenHeight = 854 }   // 480p
+                else -> {
+                    screenWidth = metrics.widthPixels
+                    screenHeight = metrics.heightPixels
+                } // Original / Auto
+            }
             screenDensity = metrics.densityDpi
 
             setupMediaRecorder()
@@ -140,18 +152,26 @@ class ScreenRecorderService : Service() {
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         videoFile = File(dir, "VID_$timestamp.mp4")
 
+        val prefs = getSharedPreferences("TBDRecorderPrefs", Context.MODE_PRIVATE)
+        val audioSourceIndex = prefs.getInt("pref_audio_source", 0)
+
         mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(this)
         } else {
             @Suppress("DEPRECATION")
             MediaRecorder()
         }.apply {
-            setAudioSource(MediaRecorder.AudioSource.MIC)
+            if (audioSourceIndex != 3) {
+                // Not Mute
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+            }
             setVideoSource(MediaRecorder.VideoSource.SURFACE)
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            setVideoEncodingBitRate(512 * 1000)
+            if (audioSourceIndex != 3) {
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            }
+            setVideoEncodingBitRate(2048 * 1000)
             setVideoFrameRate(30)
             setVideoSize(screenWidth, screenHeight)
             setOutputFile(videoFile?.absolutePath)
@@ -175,7 +195,6 @@ class ScreenRecorderService : Service() {
             bitmap.copyPixelsFromBuffer(buffer)
             image.close()
 
-            // Crop excess row padding if any
             val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, screenWidth, screenHeight)
 
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")

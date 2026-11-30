@@ -1,6 +1,7 @@
 package com.tbd.screenrecorder.ui.activities
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -8,6 +9,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.MenuItem
+import android.widget.AdapterView
+import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -29,6 +33,11 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PERMISSION_REQ_CODE = 1001
         private const val SCREEN_CAPTURE_REQ_CODE = 1002
+        private const val PREFS_NAME = "TBDRecorderPrefs"
+        const val PREF_RESOLUTION = "pref_resolution"
+        const val PREF_AUDIO_SOURCE = "pref_audio_source"
+        const val PREF_SHAKE_TO_STOP = "pref_shake_to_stop"
+        const val PREF_FLOATING_BALL = "pref_floating_ball"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,6 +128,40 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSettingsTab() {
         val view = layoutInflater.inflate(R.layout.fragment_settings, binding.fragmentContainer, false)
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        val spinnerResolution = view.findViewById<Spinner>(R.id.spinnerResolution)
+        val spinnerAudioSource = view.findViewById<Spinner>(R.id.spinnerAudioSource)
+        val switchShakeToStop = view.findViewById<Switch>(R.id.switchShakeToStop)
+        val switchFloatingBall = view.findViewById<Switch>(R.id.switchFloatingBall)
+
+        spinnerResolution.setSelection(prefs.getInt(PREF_RESOLUTION, 0))
+        spinnerAudioSource.setSelection(prefs.getInt(PREF_AUDIO_SOURCE, 0))
+        switchShakeToStop.isChecked = prefs.getBoolean(PREF_SHAKE_TO_STOP, false)
+        switchFloatingBall.isChecked = prefs.getBoolean(PREF_FLOATING_BALL, true)
+
+        spinnerResolution.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putInt(PREF_RESOLUTION, position).apply()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>) {}
+        }
+
+        spinnerAudioSource.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putInt(PREF_AUDIO_SOURCE, position).apply()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>) {}
+        }
+
+        switchShakeToStop.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(PREF_SHAKE_TO_STOP, isChecked).apply()
+        }
+
+        switchFloatingBall.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(PREF_FLOATING_BALL, isChecked).apply()
+        }
+
         binding.fragmentContainer.removeAllViews()
         binding.fragmentContainer.addView(view)
     }
