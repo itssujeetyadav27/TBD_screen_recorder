@@ -120,7 +120,8 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <Switch
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchShakeToStop"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checked="false" />
@@ -159,7 +160,8 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <Switch
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchFloatingBall"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checked="true" />

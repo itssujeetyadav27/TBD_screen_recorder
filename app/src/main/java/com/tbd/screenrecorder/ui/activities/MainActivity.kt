@@ -13,10 +13,10 @@ import android.provider.Settings
 import android.view.MenuItem
 import android.widget.AdapterView
 import android.widget.Spinner
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -143,15 +143,15 @@ class MainActivity : AppCompatActivity() {
 
         val spinnerResolution = view.findViewById<Spinner>(R.id.spinnerResolution)
         val spinnerAudioSource = view.findViewById<Spinner>(R.id.spinnerAudioSource)
-        val switchShakeToStop = view.findViewById<Switch>(R.id.switchShakeToStop)
-        val switchFloatingBall = view.findViewById<Switch>(R.id.switchFloatingBall)
+        val switchShakeToStop = view.findViewById<SwitchCompat>(R.id.switchShakeToStop)
+        val switchFloatingBall = view.findViewById<SwitchCompat>(R.id.switchFloatingBall)
 
         var isInitializing = true
 
         spinnerResolution.setSelection(prefs.getInt(PREF_RESOLUTION, 0))
         spinnerAudioSource.setSelection(prefs.getInt(PREF_AUDIO_SOURCE, 0))
-        switchShakeToStop.isChecked = prefs.getBoolean(PREF_SHAKE_TO_STOP, false)
-        switchFloatingBall.isChecked = prefs.getBoolean(PREF_FLOATING_BALL, true)
+        switchShakeToStop?.isChecked = prefs.getBoolean(PREF_SHAKE_TO_STOP, false)
+        switchFloatingBall?.isChecked = prefs.getBoolean(PREF_FLOATING_BALL, true)
 
         isInitializing = false
 
@@ -173,13 +173,13 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>) {}
         }
 
-        switchShakeToStop.setOnCheckedChangeListener { _, isChecked ->
+        switchShakeToStop?.setOnCheckedChangeListener { _, isChecked ->
             if (!isInitializing) {
                 prefs.edit().putBoolean(PREF_SHAKE_TO_STOP, isChecked).apply()
             }
         }
 
-        switchFloatingBall.setOnCheckedChangeListener { _, isChecked ->
+        switchFloatingBall?.setOnCheckedChangeListener { _, isChecked ->
             if (!isInitializing) {
                 prefs.edit().putBoolean(PREF_FLOATING_BALL, isChecked).apply()
             }
