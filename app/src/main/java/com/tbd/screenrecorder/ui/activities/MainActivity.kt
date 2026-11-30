@@ -85,7 +85,11 @@ class MainActivity : AppCompatActivity() {
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
 
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
-        val videoFiles = if (dir.exists()) dir.listFiles { file -> file.extension == "mp4" }?.toList() ?: emptyList()
+        val videoFiles = if (dir.exists() && dir.isDirectory) {
+            dir.listFiles { file -> file.extension == "mp4" }?.toList() ?: emptyList()
+        } else {
+            emptyList()
+        }
 
         if (videoFiles.isEmpty()) {
             tvEmpty.visibility = TextView.VISIBLE
@@ -107,7 +111,11 @@ class MainActivity : AppCompatActivity() {
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
 
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
-        val photoFiles = if (dir.exists()) dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.toList() ?: emptyList()
+        val photoFiles = if (dir.exists() && dir.isDirectory) {
+            dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.toList() ?: emptyList()
+        } else {
+            emptyList()
+        }
 
         if (photoFiles.isEmpty()) {
             tvEmpty.visibility = TextView.VISIBLE
