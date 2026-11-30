@@ -138,31 +138,43 @@ class MainActivity : AppCompatActivity() {
         val switchShakeToStop = view.findViewById<Switch>(R.id.switchShakeToStop)
         val switchFloatingBall = view.findViewById<Switch>(R.id.switchFloatingBall)
 
+        var isInitializing = true
+
         spinnerResolution.setSelection(prefs.getInt(PREF_RESOLUTION, 0))
         spinnerAudioSource.setSelection(prefs.getInt(PREF_AUDIO_SOURCE, 0))
         switchShakeToStop.isChecked = prefs.getBoolean(PREF_SHAKE_TO_STOP, false)
         switchFloatingBall.isChecked = prefs.getBoolean(PREF_FLOATING_BALL, true)
 
+        isInitializing = false
+
         spinnerResolution.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>, view: android.view.View?, position: Int, id: Long) {
-                prefs.edit().putInt(PREF_RESOLUTION, position).apply()
+                if (!isInitializing) {
+                    prefs.edit().putInt(PREF_RESOLUTION, position).apply()
+                }
             }
             override fun onNothingSelected(parent: AdapterView<*>) {}
         }
 
         spinnerAudioSource.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>, view: android.view.View?, position: Int, id: Long) {
-                prefs.edit().putInt(PREF_AUDIO_SOURCE, position).apply()
+                if (!isInitializing) {
+                    prefs.edit().putInt(PREF_AUDIO_SOURCE, position).apply()
+                }
             }
             override fun onNothingSelected(parent: AdapterView<*>) {}
         }
 
         switchShakeToStop.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(PREF_SHAKE_TO_STOP, isChecked).apply()
+            if (!isInitializing) {
+                prefs.edit().putBoolean(PREF_SHAKE_TO_STOP, isChecked).apply()
+            }
         }
 
         switchFloatingBall.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(PREF_FLOATING_BALL, isChecked).apply()
+            if (!isInitializing) {
+                prefs.edit().putBoolean(PREF_FLOATING_BALL, isChecked).apply()
+            }
         }
 
         binding.fragmentContainer.removeAllViews()
