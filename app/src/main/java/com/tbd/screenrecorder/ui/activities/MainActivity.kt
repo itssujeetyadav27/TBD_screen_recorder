@@ -3,21 +3,23 @@ package com.tbd.screenrecorder.ui.activities
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.view.LayoutInflater
+import android.os.Environment
 import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.navigation.NavigationBarView
 import com.tbd.screenrecorder.R
 import com.tbd.screenrecorder.databinding.ActivityMainBinding
 import com.tbd.screenrecorder.service.ScreenRecorderService
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -26,6 +28,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PERMISSION_REQ_CODE = 1001
+        private const val SCREEN_CAPTURE_REQ_CODE = 1002
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,8 +38,6 @@ class MainActivity : AppCompatActivity() {
 
         setupBottomNav()
         setupListeners()
-
-        // Load default tab (Video)
         loadVideoTab()
     }
 
@@ -69,7 +70,22 @@ class MainActivity : AppCompatActivity() {
     private fun loadVideoTab() {
         val view = layoutInflater.inflate(R.layout.fragment_media_list, binding.fragmentContainer, false)
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
-        tvEmpty.text = "No videos recorded till now"
+        val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
+
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
+        val videoFiles = if (dir.exists()) dir.listFiles { file -> file.extension == "mp4" }?.toList() ?: emptyList()
+
+        if (videoFiles.isEmpty()) {
+            tvEmpty.visibility = TextView.VISIBLE
+            tvEmpty.text = "No videos recorded till now"
+            recyclerView.visibility = RecyclerView.GONE
+        } else {
+            tvEmpty.visibility = TextView.GONE
+            recyclerView.visibility = RecyclerView.VISIBLE
+            recyclerView.layoutManager = LinearLayoutManager(this)
+            // Simple adapter or list info can be added here
+        }
+
         binding.fragmentContainer.removeAllViews()
         binding.fragmentContainer.addView(view)
     }
@@ -77,7 +93,10 @@ class MainActivity : AppCompatActivity() {
     private fun loadPhotoTab() {
         val view = layoutInflater.inflate(R.layout.fragment_media_list, binding.fragmentContainer, false)
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
+        val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
+        tvEmpty.visibility = TextView.VISIBLE
         tvEmpty.text = "No photos captured till now"
+        recyclerView.visibility = RecyclerView.GONE
         binding.fragmentContainer.removeAllViews()
         binding.fragmentContainer.addView(view)
     }
@@ -102,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (!isRecording) {
-                startScreenRecording()
+                startScreenRecordingConsent()
             } else {
                 stopScreenRecording()
             }
@@ -127,18 +146,28 @@ class MainActivity : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, permissions.toTypedArray(), PERMISSION_REQ_CODE)
     }
 
-    private fun startScreenRecording() {
-        val intent = Intent(this, ScreenRecorderService::class.java).apply {
-            action = ScreenRecorderService.ACTION_START
+    private fun startScreenRecordingConsent() {
+        val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(projectionManager.createScreenCaptureIntent(), SCREEN_CAPTURE_REQ_CODE)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SCREEN_CAPTURE_REQ_CODE && resultCode == RESULT_OK && data != null) {
+            val intent = Intent(this, ScreenRecorderService::class.java).apply {
+                action = ScreenRecorderService.ACTION_START
+                putExtra(ScreenRecorderService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(ScreenRecorderService.EXTRA_RESULT_DATA, data)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            isRecording = true
+            binding.fabRecord.setImageResource(android.R.drawable.ic_media_pause)
+            Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-        isRecording = true
-        binding.fabRecord.setImageResource(android.R.drawable.ic_media_pause)
-        Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
     }
 
     private fun stopScreenRecording() {
@@ -148,6 +177,7 @@ class MainActivity : AppCompatActivity() {
         startService(intent)
         isRecording = false
         binding.fabRecord.setImageResource(android.R.drawable.ic_media_play)
-        Toast.makeText(this, "Screen Recording Saved", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Recording Stopped & Saved", Toast.LENGTH_SHORT).show()
+        loadVideoTab()
     }
 }

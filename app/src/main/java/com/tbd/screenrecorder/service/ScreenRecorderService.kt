@@ -6,8 +6,15 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Environment
 import android.os.IBinder
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +24,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.tbd.screenrecorder.R
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ScreenRecorderService : Service() {
 
@@ -24,36 +35,106 @@ class ScreenRecorderService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_STOP = "ACTION_STOP"
         const val ACTION_PAUSE_RESUME = "ACTION_PAUSE_RESUME"
+        const val EXTRA_RESULT_CODE = "EXTRA_RESULT_CODE"
+        const val EXTRA_RESULT_DATA = "EXTRA_RESULT_DATA"
         private const val CHANNEL_ID = "ScreenRecorderChannel"
         private const val NOTIF_ID = 1
     }
 
     private var windowManager: WindowManager? = null
     private var floatingView: View? = null
+    private var mediaProjection: MediaProjection? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var virtualDisplay: VirtualDisplay? = null
     private var isPaused = false
+    private var videoFile: File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startRecordingService()
+            ACTION_START -> {
+                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+                val resultData = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+                if (resultCode != 0 && resultData != null) {
+                    startRecordingService(resultCode, resultData)
+                }
+            }
             ACTION_STOP -> stopRecordingService()
             ACTION_PAUSE_RESUME -> togglePauseResume()
         }
         return START_NOT_STICKY
     }
 
-    private fun startRecordingService() {
+    private fun startRecordingService(resultCode: Int, resultData: Intent) {
         createNotificationChannel()
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("TBD Screen Recorder")
-            .setContentText("Recording in progress...")
+            .setContentText("Recording screen in progress...")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setOngoing(true)
             .build()
 
         startForeground(NOTIF_ID, notification)
-        showFloatingWindow()
+
+        try {
+            setupMediaRecorder()
+            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
+
+            val metrics = DisplayMetrics()
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            wm.defaultDisplay.getMetrics(metrics)
+            val screenWidth = metrics.widthPixels
+            val screenHeight = metrics.heightPixels
+            val screenDensity = metrics.densityDpi
+
+            virtualDisplay = mediaProjection?.createVirtualDisplay(
+                "ScreenRecorder",
+                screenWidth,
+                screenHeight,
+                screenDensity,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                mediaRecorder?.surface,
+                null,
+                null
+            )
+
+            mediaRecorder?.start()
+            showFloatingWindow()
+            Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(this, "Failed to start recording: ${e.message}", Toast.LENGTH_LONG).show()
+            stopSelf()
+        }
+    }
+
+    private fun setupMediaRecorder() {
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        videoFile = File(dir, "VID_$timestamp.mp4")
+
+        mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(this)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }.apply {
+            setAudioSource(MediaRecorder.AudioSource.MIC)
+            setVideoSource(MediaRecorder.VideoSource.SURFACE)
+            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            setVideoEncodingBitRate(512 * 1000)
+            setVideoFrameRate(30)
+            setVideoSize(720, 1280)
+            setOutputFile(videoFile?.absolutePath)
+            prepare()
+        }
     }
 
     private fun showFloatingWindow() {
@@ -84,19 +165,12 @@ class ScreenRecorderService : Service() {
             val btnStop = floatingView?.findViewById<ImageButton>(R.id.btnStop)
 
             btnPauseResume?.setOnClickListener {
-                togglePauseResume()
-                if (isPaused) {
-                    btnPauseResume.setImageResource(android.R.drawable.ic_media_play)
-                    Toast.makeText(this, "Recording Paused", Toast.LENGTH_SHORT).show()
-                } else {
-                    btnPauseResume.setImageResource(android.R.drawable.ic_media_pause)
-                    Toast.makeText(this, "Recording Resumed", Toast.LENGTH_SHORT).show()
-                }
+                togglePauseResume(btnPauseResume)
             }
 
             btnStop?.setOnClickListener {
                 stopRecordingService()
-                Toast.makeText(this, "Recording Saved Successfully", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Recording Saved to Movies/TBD_Recorder", Toast.LENGTH_LONG).show()
             }
 
             windowManager?.addView(floatingView, params)
@@ -105,11 +179,48 @@ class ScreenRecorderService : Service() {
         }
     }
 
+    private fun togglePauseResume(btn: ImageButton) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            if (isPaused) {
+                mediaRecorder?.resume()
+                isPaused = false
+                btn.setImageResource(android.R.drawable.ic_media_pause)
+                Toast.makeText(this, "Recording Resumed", Toast.LENGTH_SHORT).show()
+            } else {
+                mediaRecorder?.pause()
+                isPaused = true
+                btn.setImageResource(android.R.drawable.ic_media_play)
+                Toast.makeText(this, "Recording Paused", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(this, "Pause/Resume requires Android 7.0+", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun togglePauseResume() {
-        isPaused = !isPaused
+        // Fallback for intent action
+        val btn = floatingView?.findViewById<ImageButton>(R.id.btnPauseResume)
+        if (btn != null) {
+            togglePauseResume(btn)
+        }
     }
 
     private fun stopRecordingService() {
+        try {
+            mediaRecorder?.stop()
+            mediaRecorder?.reset()
+            mediaRecorder?.release()
+            mediaRecorder = null
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        virtualDisplay?.release()
+        virtualDisplay = null
+
+        mediaProjection?.stop()
+        mediaProjection = null
+
         removeFloatingWindow()
         stopForeground(true)
         stopSelf()
