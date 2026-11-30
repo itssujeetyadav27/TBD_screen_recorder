@@ -4,4 +4,12 @@
     <string name="nav_photo">Photo</string>
     <string name="nav_edit">Edit</string>
     <string name="nav_settings">Settings</string>
+
+    <string-array name="resolution_options">
+        <item>Original Device Screen Resolution (Auto)</item>
+        <item>1080p (Full HD - 1920x1080)</item>
+        <item>720p (HD - 1280x720)</item>
+        <item>480p (SD - 854x480)</item>
+        <item>Custom Resolution</item>
+    </string-array>
 </resources>
