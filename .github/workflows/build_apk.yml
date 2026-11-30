@@ -35,6 +35,10 @@ jobs:
         wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
         unzip -q gradle-8.5-bin.zip
 
+    - name: Generate Deterministic Keystore
+      run: |
+        keytool -genkey -v -keystore app/keystore.jks -alias tbd_alias -keyalg RSA -keysize 2048 -validity 10000 -storepass tbd12345 -keypass tbd12345 -dname "CN=TBD, OU=Recorder, O=TBD, L=Unknown, ST=Unknown, C=US"
+
     - name: Build Debug APK
       run: ./gradle-8.5/bin/gradle assembleDebug
 
