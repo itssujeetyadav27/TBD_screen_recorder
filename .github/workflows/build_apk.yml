@@ -29,11 +29,8 @@ jobs:
       with:
         packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
 
-    - name: Install Gradle 8.5
-      run: |
-        wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip
-        unzip -q gradle-8.5-bin.zip
-        echo "$PWD/gradle-8.5/bin" >> $GITHUB_PATH
+    - name: Setup Gradle
+      uses: gradle/gradle-build-action@v3
 
     - name: Build Debug APK
       run: gradle assembleDebug
@@ -49,9 +46,9 @@ jobs:
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       run: |
         git fetch --tags || true
-        TAG_COUNT=$(git tag -l "v1*" | wc -l)
+        TAG_COUNT=$(git tag -l "v1.0.*" | wc -l)
         if [ "$TAG_COUNT" -eq 0 ]; then
-          VERSION="v1"
+          VERSION="v1.0.0"
         else
           VERSION="v1.0.$TAG_COUNT"
         fi

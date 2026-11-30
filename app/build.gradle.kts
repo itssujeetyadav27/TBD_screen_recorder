@@ -17,8 +17,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("signing") {
+            storeFile = file("keystore.jks")
+            storePassword = "tbd12345"
+            keyAlias = "tbd_alias"
+            keyPassword = "tbd12345"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("signing")
+        }
         release {
+            signingConfig = signingConfigs.getByName("signing")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

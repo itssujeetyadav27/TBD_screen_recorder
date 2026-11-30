@@ -7,3 +7,4 @@ local.properties
 .DS_Store
 frames/
 sr.mp4
+app/keystore.jks
