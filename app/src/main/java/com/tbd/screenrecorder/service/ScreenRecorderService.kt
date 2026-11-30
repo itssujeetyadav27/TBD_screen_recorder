@@ -12,6 +12,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.MediaRecorder
+import android.media.MediaScannerConnection
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -92,17 +93,16 @@ class ScreenRecorderService : Service() {
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
             wm.defaultDisplay.getMetrics(metrics)
 
-            // Read preferences for resolution
             val prefs = getSharedPreferences("TBDRecorderPrefs", Context.MODE_PRIVATE)
             val resolutionIndex = prefs.getInt("pref_resolution", 0)
             when (resolutionIndex) {
-                1 -> { screenWidth = 1080; screenHeight = 1920 } // 1080p
-                2 -> { screenWidth = 720; screenHeight = 1280 }   // 720p
-                3 -> { screenWidth = 480; screenHeight = 854 }   // 480p
+                1 -> { screenWidth = 1080; screenHeight = 1920 }
+                2 -> { screenWidth = 720; screenHeight = 1280 }
+                3 -> { screenWidth = 480; screenHeight = 854 }
                 else -> {
                     screenWidth = metrics.widthPixels
                     screenHeight = metrics.heightPixels
-                } // Original / Auto
+                }
             }
             screenDensity = metrics.densityDpi
 
@@ -121,7 +121,6 @@ class ScreenRecorderService : Service() {
                 null
             )
 
-            // Setup ImageReader for screenshots
             imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
             virtualDisplayScreenshot = mediaProjection?.createVirtualDisplay(
                 "ScreenScreenshot",
@@ -162,7 +161,6 @@ class ScreenRecorderService : Service() {
             MediaRecorder()
         }.apply {
             if (audioSourceIndex != 3) {
-                // Not Mute
                 setAudioSource(MediaRecorder.AudioSource.MIC)
             }
             setVideoSource(MediaRecorder.VideoSource.SURFACE)
@@ -208,6 +206,7 @@ class ScreenRecorderService : Service() {
             fos.flush()
             fos.close()
 
+            MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), arrayOf("image/png"), null)
             Toast.makeText(this, "Screenshot Saved to Pictures/TBD_Recorder", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -295,6 +294,10 @@ class ScreenRecorderService : Service() {
             mediaRecorder = null
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+
+        videoFile?.absolutePath?.let { path ->
+            MediaScannerConnection.scanFile(this, arrayOf(path), arrayOf("video/mp4"), null)
         }
 
         virtualDisplay?.release()

@@ -25,6 +25,7 @@ import com.google.android.material.navigation.NavigationBarView
 import com.tbd.screenrecorder.R
 import com.tbd.screenrecorder.databinding.ActivityMainBinding
 import com.tbd.screenrecorder.service.ScreenRecorderService
+import com.tbd.screenrecorder.ui.adapters.MediaAdapter
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -86,7 +87,7 @@ class MainActivity : AppCompatActivity() {
 
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
         val videoFiles = if (dir.exists() && dir.isDirectory) {
-            dir.listFiles { file -> file.extension == "mp4" }?.toList() ?: emptyList()
+            dir.listFiles { file -> file.extension == "mp4" }?.sortedByDescending { it.lastModified() }?.toList() ?: emptyList()
         } else {
             emptyList()
         }
@@ -99,6 +100,7 @@ class MainActivity : AppCompatActivity() {
             tvEmpty.visibility = TextView.GONE
             recyclerView.visibility = RecyclerView.VISIBLE
             recyclerView.layoutManager = LinearLayoutManager(this)
+            recyclerView.adapter = MediaAdapter(videoFiles, true)
         }
 
         binding.fragmentContainer.removeAllViews()
@@ -112,7 +114,7 @@ class MainActivity : AppCompatActivity() {
 
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
         val photoFiles = if (dir.exists() && dir.isDirectory) {
-            dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.toList() ?: emptyList()
+            dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.sortedByDescending { it.lastModified() }?.toList() ?: emptyList()
         } else {
             emptyList()
         }
@@ -125,6 +127,7 @@ class MainActivity : AppCompatActivity() {
             tvEmpty.visibility = TextView.GONE
             recyclerView.visibility = RecyclerView.VISIBLE
             recyclerView.layoutManager = LinearLayoutManager(this)
+            recyclerView.adapter = MediaAdapter(photoFiles, false)
         }
 
         binding.fragmentContainer.removeAllViews()
@@ -265,6 +268,7 @@ class MainActivity : AppCompatActivity() {
                 startService(intent)
             }
             isRecording = true
+            binding.fabResource(android.R.drawable.ic_media_pause) // wait, fabRecord
             binding.fabRecord.setImageResource(android.R.drawable.ic_media_pause)
             Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
         } else if (requestCode == OVERLAY_REQ_CODE) {
