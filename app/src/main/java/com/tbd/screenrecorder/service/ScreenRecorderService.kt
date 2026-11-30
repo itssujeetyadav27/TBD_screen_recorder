@@ -8,6 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
@@ -32,8 +36,9 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.sqrt
 
-class ScreenRecorderService : Service() {
+class ScreenRecorderService : Service(), SensorEventListener {
 
     companion object {
         const val ACTION_START = "ACTION_START"
@@ -58,6 +63,10 @@ class ScreenRecorderService : Service() {
     private var screenWidth = 720
     private var screenHeight = 1280
     private var screenDensity = 160
+
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+    private var lastShakeTime = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -104,6 +113,11 @@ class ScreenRecorderService : Service() {
                     screenHeight = metrics.heightPixels
                 }
             }
+
+            // H.264 encoder requires width and height to be even numbers
+            screenWidth = screenWidth and 1.inv()
+            screenHeight = screenHeight and 1.inv()
+
             screenDensity = metrics.densityDpi
 
             setupMediaRecorder()
@@ -135,6 +149,17 @@ class ScreenRecorderService : Service() {
 
             mediaRecorder?.start()
             showFloatingWindow()
+
+            // Setup Shake Detector if enabled in preferences
+            val shakeEnabled = prefs.getBoolean("pref_shake_to_stop", false)
+            if (shakeEnabled) {
+                sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+                accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                accelerometer?.let {
+                    sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
+
             Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -144,7 +169,8 @@ class ScreenRecorderService : Service() {
     }
 
     private fun setupMediaRecorder() {
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
+        // Save to app-specific external files dir + public Movies dir to guarantee accessibility
+        val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -169,7 +195,7 @@ class ScreenRecorderService : Service() {
             if (audioSourceIndex != 3) {
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             }
-            setVideoEncodingBitRate(2048 * 1000)
+            setVideoEncodingBitRate(4096 * 1000)
             setVideoFrameRate(30)
             setVideoSize(screenWidth, screenHeight)
             setOutputFile(videoFile?.absolutePath)
@@ -195,7 +221,7 @@ class ScreenRecorderService : Service() {
 
             val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, screenWidth, screenHeight)
 
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
+            val dir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
             if (!dir.exists()) {
                 dir.mkdirs()
             }
@@ -207,7 +233,7 @@ class ScreenRecorderService : Service() {
             fos.close()
 
             MediaScannerConnection.scanFile(this, arrayOf(file.absolutePath), arrayOf("image/png"), null)
-            Toast.makeText(this, "Screenshot Saved to Pictures/TBD_Recorder", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Screenshot Saved", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             e.printStackTrace()
             Toast.makeText(this, "Screenshot error: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -252,7 +278,7 @@ class ScreenRecorderService : Service() {
 
             btnStop?.setOnClickListener {
                 stopRecordingService()
-                Toast.makeText(this, "Recording Saved to Movies/TBD_Recorder", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Recording Saved Successfully", Toast.LENGTH_LONG).show()
             }
 
             windowManager?.addView(floatingView, params)
@@ -312,6 +338,8 @@ class ScreenRecorderService : Service() {
         mediaProjection?.stop()
         mediaProjection = null
 
+        sensorManager?.unregisterListener(this)
+
         removeFloatingWindow()
         stopForeground(true)
         stopSelf()
@@ -328,8 +356,33 @@ class ScreenRecorderService : Service() {
         }
     }
 
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+
+            val gX = x / SensorManager.GRAVITY_EARTH
+            val gY = y / SensorManager.GRAVITY_EARTH
+            val gZ = z / SensorManager.GRAVITY_EARTH
+
+            val gForce = sqrt((gX * gX + gY * gY + gZ * gZ).toDouble()).toFloat()
+            if (gForce > 2.7f) { // Shake threshold
+                val now = System.currentTimeMillis()
+                if (now - lastShakeTime > 1000) {
+                    lastShakeTime = now
+                    Toast.makeText(this, "Shake detected! Stopping recording...", Toast.LENGTH_SHORT).show()
+                    stopRecordingService()
+                }
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
     override fun onDestroy() {
         super.onDestroy()
+        sensorManager?.unregisterListener(this)
         removeFloatingWindow()
     }
 

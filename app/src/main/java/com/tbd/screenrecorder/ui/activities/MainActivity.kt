@@ -85,14 +85,20 @@ class MainActivity : AppCompatActivity() {
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
 
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
-        val videoFiles = if (dir.exists() && dir.isDirectory) {
-            dir.listFiles { file -> file.extension == "mp4" }?.sortedByDescending { it.lastModified() }?.toList() ?: emptyList()
-        } else {
-            emptyList()
+        val publicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TBD_Recorder")
+        val appDir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "TBD_Recorder")
+
+        val videoFiles = mutableListOf<File>()
+        if (publicDir.exists() && publicDir.isDirectory) {
+            publicDir.listFiles { file -> file.extension == "mp4" }?.let { videoFiles.addAll(it) }
+        }
+        if (appDir.exists() && appDir.isDirectory) {
+            appDir.listFiles { file -> file.extension == "mp4" }?.let { videoFiles.addAll(it) }
         }
 
-        if (videoFiles.isEmpty()) {
+        val sortedFiles = videoFiles.distinctBy { it.absolutePath }.sortedByDescending { it.lastModified() }
+
+        if (sortedFiles.isEmpty()) {
             tvEmpty.visibility = TextView.VISIBLE
             tvEmpty.text = "No videos recorded till now"
             recyclerView.visibility = RecyclerView.GONE
@@ -100,7 +106,7 @@ class MainActivity : AppCompatActivity() {
             tvEmpty.visibility = TextView.GONE
             recyclerView.visibility = RecyclerView.VISIBLE
             recyclerView.layoutManager = LinearLayoutManager(this)
-            recyclerView.adapter = MediaAdapter(videoFiles, true)
+            recyclerView.adapter = MediaAdapter(sortedFiles, true)
         }
 
         binding.fragmentContainer.removeAllViews()
@@ -112,14 +118,20 @@ class MainActivity : AppCompatActivity() {
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmpty)
         val recyclerView = view.findViewById<RecyclerView>(R.id.recyclerView)
 
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
-        val photoFiles = if (dir.exists() && dir.isDirectory) {
-            dir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.sortedByDescending { it.lastModified() }?.toList() ?: emptyList()
-        } else {
-            emptyList()
+        val publicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TBD_Recorder")
+        val appDir = File(getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir, "TBD_Recorder")
+
+        val photoFiles = mutableListOf<File>()
+        if (publicDir.exists() && publicDir.isDirectory) {
+            publicDir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.let { photoFiles.addAll(it) }
+        }
+        if (appDir.exists() && appDir.isDirectory) {
+            appDir.listFiles { file -> file.extension == "png" || file.extension == "jpg" }?.let { photoFiles.addAll(it) }
         }
 
-        if (photoFiles.isEmpty()) {
+        val sortedFiles = photoFiles.distinctBy { it.absolutePath }.sortedByDescending { it.lastModified() }
+
+        if (sortedFiles.isEmpty()) {
             tvEmpty.visibility = TextView.VISIBLE
             tvEmpty.text = "No photos captured till now"
             recyclerView.visibility = RecyclerView.GONE
@@ -127,7 +139,7 @@ class MainActivity : AppCompatActivity() {
             tvEmpty.visibility = TextView.GONE
             recyclerView.visibility = RecyclerView.VISIBLE
             recyclerView.layoutManager = LinearLayoutManager(this)
-            recyclerView.adapter = MediaAdapter(photoFiles, false)
+            recyclerView.adapter = MediaAdapter(sortedFiles, false)
         }
 
         binding.fragmentContainer.removeAllViews()
@@ -268,7 +280,6 @@ class MainActivity : AppCompatActivity() {
                 startService(intent)
             }
             isRecording = true
-            binding.fabResource(android.R.drawable.ic_media_pause) // wait, fabRecord
             binding.fabRecord.setImageResource(android.R.drawable.ic_media_pause)
             Toast.makeText(this, "Screen Recording Started", Toast.LENGTH_SHORT).show()
         } else if (requestCode == OVERLAY_REQ_CODE) {
