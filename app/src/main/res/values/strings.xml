@@ -12,4 +12,11 @@
         <item>480p (SD - 854x480)</item>
         <item>Custom Resolution</item>
     </string-array>
+
+    <string-array name="audio_source_options">
+        <item>Both (Internal Audio &amp; Microphone)</item>
+        <item>Microphone Only</item>
+        <item>Internal Audio Only (Android 10+)</item>
+        <item>Mute / No Audio</item>
+    </string-array>
 </resources>
