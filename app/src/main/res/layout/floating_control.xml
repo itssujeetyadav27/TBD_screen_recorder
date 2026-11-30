@@ -48,7 +48,7 @@
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
         android:text="REC"
-        android:textColor="@android:color/red"
+        android:textColor="@color/red_record"
         android:textSize="12sp"
         android:textStyle="bold" />
 
